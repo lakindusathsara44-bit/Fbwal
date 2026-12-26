@@ -1,48 +1,61 @@
-# Fbwal — Secure Facebook Sign-In
+# Fbwal — Secure Authentication
 
-A standalone Facebook OAuth application using Better Auth and Neon PostgreSQL.
-
-## Security
-- Facebook credentials are entered only on Facebook's own hosted sign-in/consent page.
-- This app never collects, logs, or stores Facebook passwords.
-- Better Auth handles OAuth callbacks and server-side sessions.
-- Neon stores authentication users, linked OAuth accounts, and session records.
-- Session lifetime is six hours, with refresh disabled to prevent a sliding session.
+Fbwal supports two independent sign-in methods:
+- Email + password accounts managed by Better Auth.
+- Facebook OAuth. Users enter Facebook credentials only on Facebook's own sign-in page; Fbwal never receives or stores Facebook passwords.
 
 ## Stack
 - Frontend: Vite, HTML, CSS, JavaScript
-- Authentication: Better Auth (self-hosted)
+- Authentication: self-managed Better Auth
 - Database: Neon PostgreSQL
 - Backend: Node.js + Express
 
-## Setup
-1. Use Node.js 20 or newer.
-2. Create a Neon PostgreSQL database. Use a connection string with TLS enabled.
-3. Create a Meta developer app and enable Facebook Login.
-4. Copy .env.example to .env and fill in the server-side secrets. For local development, keep BETTER_AUTH_URL=http://localhost:5173.
-5. Run npm install.
-6. Run npm run db:migrate to create Better Auth tables.
-7. Run npm run dev for local development, or npm run build and npm start for production.
+## Security controls
+- Better Auth hashes local passwords with its built-in password hashing implementation; raw passwords are never stored.
+- Password length is 12–128 characters.
+- Database-backed rate limiting: email sign-in is limited to 5 requests per minute per source IP; sign-up is limited to 5 per hour per source IP.
+- A normalized-email lockout is applied after 5 failed email sign-ins for 15 minutes. A successful sign-in clears the counter.
+- OAuth tokens are encrypted at rest by Better Auth.
+- Sessions expire after 6 hours and do not slide/refresh.
+- Better Auth's CSRF and trusted-origin protections remain enabled.
+- Server security headers are enabled; database access is server-only.
 
-Facebook OAuth callback URL:
+Rate limits are additional controls, not a substitute for HTTPS, monitoring, abuse detection, and a verified-email workflow.
+
+## Neon database
+A dedicated Neon project named **Fbwal** has been provisioned in AWS Singapore (aws-ap-southeast-1) with PostgreSQL 17.
+
+The database schema includes Better Auth's user, session, account, and verification tables, plus login_attempts and the Better Auth rateLimit table. If the Better Auth version changes its schema, run the official CLI migration and review the schema before applying changes.
+
+## Local setup
+1. Use Node.js 20 or newer.
+2. Copy .env.example to .env.
+3. Set DATABASE_URL to the Neon pooled connection string, BETTER_AUTH_SECRET to a cryptographically random value of at least 32 characters, and the Facebook OAuth app credentials.
+4. For local development set BETTER_AUTH_URL=http://localhost:5173.
+5. Run npm install.
+6. Run npm run db:migrate to let the installed Better Auth CLI verify/update the schema.
+7. Run npm run dev.
+
+## Facebook OAuth
+Configure the callback URL in Meta:
 - Local: http://localhost:5173/api/auth/callback/facebook
 - Production: https://YOUR_DOMAIN/api/auth/callback/facebook
 
-Configure these exact callback URLs in Meta. Set BETTER_AUTH_URL to the app's canonical HTTPS origin in production.
+The Meta app must request only the permissions needed by the app. Never ask users to type their Facebook password into Fbwal.
 
-## Environment
-See .env.example. Never commit .env, Neon credentials, Meta App Secret, or BETTER_AUTH_SECRET. Never expose the Neon connection string to browser code.
+## Production checklist
+- Use HTTPS and set BETTER_AUTH_URL to the exact canonical origin.
+- Store DATABASE_URL, BETTER_AUTH_SECRET, FACEBOOK_CLIENT_ID, and FACEBOOK_CLIENT_SECRET in the hosting provider's secret manager.
+- Add the production origin to Better Auth's trusted origins and Meta's valid OAuth redirect URI list.
+- Configure email verification and password-reset delivery before relying on email as a verified identity or enabling password reset.
+- Add a privacy policy, data-deletion process, monitoring, backups, and restore tests.
+- Test registration, sign-in, failed-attempt lockout, unlock after timeout, Facebook OAuth approval/denial, session restoration, logout, and database outage behavior.
 
-## Six-hour sessions
-The server configures a six-hour session lifetime and disables session refresh. Protected backend routes must validate the Better Auth session on every request.
+This repository is a secure starter implementation, not a claim of independent security certification. Review the deployment and test the full flow before accepting real users.
 
-## Production launch requirements
-Before public launch, configure HTTPS, exact trusted origins, Meta app review for requested permissions, privacy policy and data-deletion process, rate limiting, monitoring, backups, and restore testing. Test OAuth denial, missing email, expired sessions, logout, and provider outages.
-
-This repository contains a production-oriented starter, not a completed production certification. Review current Better Auth and Meta documentation and validate the deployment before accepting real users.
-
-## Development commands
-- `npm run dev`: starts the Express auth backend on port 3000 and Vite frontend on port 5173; Vite proxies `/api/auth` to Express.
-- `npm run check`: runs JavaScript syntax checks.
-- `npm run build`: builds the static frontend into `dist/`.
-- `npm run db:migrate`: creates Better Auth's PostgreSQL tables using the configured server auth file.
+## Commands
+- npm run dev: starts Express and Vite for local development.
+- npm run check: runs JavaScript syntax checks.
+- npm run build: builds the production frontend.
+- npm run db:migrate: runs the Better Auth schema migration.
+- npm run db:check: checks the Better Auth schema.
