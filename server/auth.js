@@ -4,7 +4,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { Pool } from "pg";
 import { createHmac } from "node:crypto";
 
-const required = ["DATABASE_URL", "BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "FACEBOOK_CLIENT_ID", "FACEBOOK_CLIENT_SECRET"];
+const required = ["DATABASE_URL", "BETTER_AUTH_SECRET", "BETTER_AUTH_URL"];
 for (const key of required) {
   if (!process.env[key]) throw new Error(key + " is required");
 }
@@ -73,25 +73,33 @@ const afterAuth = createAuthMiddleware(async (ctx) => {
   );
 });
 
+const facebookClientId = process.env.FACEBOOK_CLIENT_ID;
+const facebookClientSecret = process.env.FACEBOOK_CLIENT_SECRET;
+if (Boolean(facebookClientId) !== Boolean(facebookClientSecret)) {
+  throw new Error("FACEBOOK_CLIENT_ID and FACEBOOK_CLIENT_SECRET must be configured together");
+}
+const facebookConfigured = Boolean(facebookClientId && facebookClientSecret);
+const frontendOrigin = process.env.FRONTEND_URL || "https://lakindusathsara44-bit.github.io";
+
 export const auth = betterAuth({
   appName: "Fbwal",
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   database: pool,
-  trustedOrigins: [process.env.BETTER_AUTH_URL],
+  trustedOrigins: [process.env.BETTER_AUTH_URL, frontendOrigin],
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 12,
     maxPasswordLength: 128,
     autoSignIn: true
   },
-  socialProviders: {
+  socialProviders: facebookConfigured ? {
     facebook: {
-      clientId: process.env.FACEBOOK_CLIENT_ID,
-      clientSecret: process.env.FACEBOOK_CLIENT_SECRET,
+      clientId: facebookClientId,
+      clientSecret: facebookClientSecret,
       scopes: ["email", "public_profile"]
     }
-  },
+  } : {},
   user: {
     fields: { email: "acd" }
   },
@@ -117,6 +125,10 @@ export const auth = betterAuth({
     cookieCache: { enabled: false }
   },
   advanced: {
-    useSecureCookies: process.env.NODE_ENV === "production"
+    useSecureCookies: process.env.NODE_ENV === "production",
+    defaultCookieAttributes: {
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      secure: process.env.NODE_ENV === "production"
+    }
   }
 });

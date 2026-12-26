@@ -18,6 +18,7 @@ const tabs = [...document.querySelectorAll("[data-mode]")];
 
 let mode = "signin";
 let busy = false;
+const facebookEnabled = import.meta.env.VITE_FACEBOOK_LOGIN_ENABLED === "true";
 
 function setStatus(message, type = "") {
   statusEl.textContent = message;
@@ -27,7 +28,7 @@ function setStatus(message, type = "") {
 function setBusy(value) {
   busy = value;
   submitButton.disabled = value;
-  facebookButton.disabled = value;
+  facebookButton.disabled = value || !facebookEnabled;
   submitButton.textContent = value ? "Please wait…" : mode === "signup" ? "Create account" : "Sign in";
 }
 
@@ -129,5 +130,10 @@ signOutButton.addEventListener("click", async () => {
   }
 });
 
+facebookButton.disabled = !facebookEnabled;
+if (!facebookEnabled) {
+  document.querySelector(".oauth-note").textContent =
+    "Facebook Login will be available after the Facebook app credentials are configured.";
+}
 setMode("signin");
 loadSession();
