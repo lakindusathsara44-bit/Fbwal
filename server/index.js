@@ -24,6 +24,23 @@ app.use((_req, res, next) => {
   next();
 });
 
+// GitHub Pages and the Railway API are different origins. Handle browser
+// preflight requests explicitly before Better Auth's route handler.
+const allowedFrontendOrigin = process.env.FRONTEND_URL || "https://lakindusathsara44-bit.github.io";
+app.options(/^\/api\/auth(?:\/.*)?$/, (req, res) => {
+  const origin = req.headers.origin;
+  if (origin !== allowedFrontendOrigin) {
+    return res.status(403).end();
+  }
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Access-Control-Allow-Credentials", "true");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.setHeader("Access-Control-Max-Age", "600");
+  res.setHeader("Vary", "Origin");
+  return res.status(204).end();
+});
+
 const authHandler = toNodeHandler(auth);
 app.all(/^\/api\/auth(?:\/.*)?$/, (req, res) => {
   // Replace any client-supplied value. Express resolves req.ip through Railway's trusted proxy hop.
