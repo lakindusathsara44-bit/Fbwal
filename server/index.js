@@ -24,7 +24,12 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.all(/^\/api\/auth(?:\/.*)?$/, toNodeHandler(auth));
+const authHandler = toNodeHandler(auth);
+app.all(/^\/api\/auth(?:\/.*)?$/, (req, res) => {
+  // Replace any client-supplied value. Express resolves req.ip through Railway's trusted proxy hop.
+  req.headers["x-fbwal-client-ip"] = req.ip;
+  return authHandler(req, res);
+});
 
 app.get("/healthz", async (_req, res) => {
   try {
