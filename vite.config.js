@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   // GitHub Pages hosts this project under /Fbwal/, while local/dev hosting uses /.
-  base: process.env.GITHUB_ACTIONS ? "/Fbwal/" : "/",
+  base: process.env.GITHUB_ACTIONS ? "./" : "/",
   server: {
     host: "0.0.0.0",
     port: 5173,
