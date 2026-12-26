@@ -25,7 +25,7 @@ Rate limits are additional controls, not a substitute for HTTPS, monitoring, abu
 ## Neon database
 A dedicated Neon project named **Fbwal** has been provisioned in AWS Singapore (aws-ap-southeast-1) with PostgreSQL 17.
 
-The database schema includes Better Auth's user, session, account, and verification tables, plus login_attempts and the Better Auth rateLimit table. If the Better Auth version changes its schema, run the official CLI migration and review the schema before applying changes.
+The database schema includes Better Auth's user, session, account, verification, and rateLimit tables, plus login_attempts. The idempotent bootstrap SQL is tracked at db/migrations/001_auth_schema.sql. If the Better Auth version changes its schema, run the official CLI migration and review the schema before applying changes.
 
 ## Local setup
 1. Use Node.js 20 or newer.
