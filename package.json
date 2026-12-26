@@ -1,0 +1,22 @@
+{
+  "name": "fbwal",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "db:generate": "npx @better-auth/cli generate"
+  },
+  "dependencies": {
+    "@better-auth/cli": "^1.4.0",
+    "better-auth": "^1.4.0",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}
