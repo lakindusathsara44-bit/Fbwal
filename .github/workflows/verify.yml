@@ -1,0 +1,28 @@
+name: Verify Fbwal
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Verify source and build
+        env:
+          VITE_AUTH_BASE_URL: https://fbwal-backend-production.up.railway.app
+          VITE_FACEBOOK_LOGIN_ENABLED: "false"
+        run: npm run verify
