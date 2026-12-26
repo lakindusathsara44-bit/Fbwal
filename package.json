@@ -4,10 +4,11 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "concurrently -k \"node --watch server/index.js\" \"vite --host 0.0.0.0\"",
     "build": "vite build",
     "start": "node server/index.js",
-    "db:migrate": "npx auth@latest migrate --config ./server/auth.js"
+    "db:migrate": "npx auth@latest migrate --config ./server/auth.js",
+    "check": "node --check server/auth.js && node --check server/index.js && node --check src/main.js && node --check src/auth-client.js"
   },
   "dependencies": {
     "better-auth": "^1.4.0",
@@ -16,6 +17,7 @@
     "pg": "^8.16.3"
   },
   "devDependencies": {
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "concurrently": "^9.1.2"
   }
 }
