@@ -1,21 +1,72 @@
 import "dotenv/config";
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { Pool } from "pg";
 
-if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
-if (!process.env.BETTER_AUTH_SECRET || process.env.BETTER_AUTH_SECRET.length < 32) {
+const required = ["DATABASE_URL", "BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "FACEBOOK_CLIENT_ID", "FACEBOOK_CLIENT_SECRET"];
+for (const key of required) {
+  if (!process.env[key]) throw new Error(key + " is required");
+}
+if (process.env.BETTER_AUTH_SECRET.length < 32) {
   throw new Error("BETTER_AUTH_SECRET must be at least 32 characters");
 }
-if (!process.env.BETTER_AUTH_URL) throw new Error("BETTER_AUTH_URL is required");
-if (!process.env.FACEBOOK_CLIENT_ID || !process.env.FACEBOOK_CLIENT_SECRET) {
-  throw new Error("Facebook OAuth credentials are required");
-}
 
-const pool = new Pool({
+export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   max: 10,
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 10_000
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000
+});
+
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCK_MINUTES = 15;
+const normalizeEmail = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
+
+const beforeAuth = createAuthMiddleware(async (ctx) => {
+  if (ctx.path !== "/sign-in/email") return;
+  const email = normalizeEmail(ctx.body?.email);
+  if (!email) return;
+
+  await pool.query(
+    "UPDATE login_attempts SET failed_attempts = 0, locked_until = NULL, updated_at = now() WHERE email = $1 AND locked_until <= now()",
+    [email]
+  );
+  const result = await pool.query(
+    "SELECT locked_until FROM login_attempts WHERE email = $1 LIMIT 1",
+    [email]
+  );
+  if (result.rows[0]?.locked_until && new Date(result.rows[0].locked_until).getTime() > Date.now()) {
+    throw new APIError("TOO_MANY_REQUESTS", {
+      message: "Too many unsuccessful sign-in attempts. Please try again in 15 minutes."
+    });
+  }
+});
+
+const afterAuth = createAuthMiddleware(async (ctx) => {
+  if (ctx.path !== "/sign-in/email") return;
+  const email = normalizeEmail(ctx.body?.email);
+  if (!email) return;
+
+  if (ctx.context.newSession) {
+    await pool.query("DELETE FROM login_attempts WHERE email = $1", [email]);
+    return;
+  }
+
+  const returned = ctx.context.returned;
+  const status = returned?.status ?? returned?.statusCode;
+  const code = String(returned?.body?.code ?? returned?.code ?? returned?.error?.code ?? "");
+  if (status !== 401 && code !== "INVALID_EMAIL_OR_PASSWORD") return;
+
+  await pool.query(
+    "INSERT INTO login_attempts (email, failed_attempts, locked_until, updated_at) " +
+    "VALUES ($1, 1, NULL, now()) " +
+    "ON CONFLICT (email) DO UPDATE SET " +
+    "failed_attempts = login_attempts.failed_attempts + 1, " +
+    "locked_until = CASE WHEN login_attempts.failed_attempts + 1 >= $2 " +
+    "THEN now() + ($3 * interval '1 minute') ELSE login_attempts.locked_until END, " +
+    "updated_at = now()",
+    [email, MAX_FAILED_ATTEMPTS, LOCK_MINUTES]
+  );
 });
 
 export const auth = betterAuth({
@@ -24,6 +75,12 @@ export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
   database: pool,
   trustedOrigins: [process.env.BETTER_AUTH_URL],
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 12,
+    maxPasswordLength: 128,
+    autoSignIn: true
+  },
   socialProviders: {
     facebook: {
       clientId: process.env.FACEBOOK_CLIENT_ID,
@@ -31,11 +88,20 @@ export const auth = betterAuth({
       scopes: ["email", "public_profile"]
     }
   },
-  account: {
-    encryptOAuthTokens: true
+  account: { encryptOAuthTokens: true },
+  rateLimit: {
+    enabled: true,
+    storage: "database",
+    window: 60,
+    max: 60,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+      "/sign-up/email": { window: 3600, max: 5 }
+    }
   },
+  hooks: { before: beforeAuth, after: afterAuth },
   session: {
-    expiresIn: 60 * 60 * 6,
+    expiresIn: 21600,
     updateAge: 0,
     disableSessionRefresh: true,
     cookieCache: { enabled: false }
