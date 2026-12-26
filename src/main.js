@@ -1,60 +1,104 @@
 import { authClient } from "./auth-client.js";
 import "./style.css";
 
+const form = document.querySelector("#auth-form");
+const nameField = document.querySelector("#name-field");
+const nameInput = document.querySelector("#name");
+const emailInput = document.querySelector("#email");
+const passwordInput = document.querySelector("#password");
+const submitButton = document.querySelector("#submit-button");
+const facebookButton = document.querySelector("#facebook-login");
 const statusEl = document.querySelector("#status");
-const loginButton = document.querySelector("#facebook-login");
+const authPanel = document.querySelector("#auth-panel");
 const profileEl = document.querySelector("#profile");
+const profileName = document.querySelector("#display-name");
+const profileEmail = document.querySelector("#display-email");
 const signOutButton = document.querySelector("#sign-out");
+const tabs = [...document.querySelectorAll("[data-mode]")];
+
+let mode = "signin";
+let busy = false;
 
 function setStatus(message, type = "") {
   statusEl.textContent = message;
-  statusEl.className = `status ${type}`.trim();
+  statusEl.className = ("status " + type).trim();
 }
 
-function setBusy(busy) {
-  loginButton.disabled = busy;
-  loginButton.querySelector("span").textContent = busy
-    ? "Connecting to Facebook…"
-    : "Continue with Facebook";
+function setBusy(value) {
+  busy = value;
+  submitButton.disabled = value;
+  facebookButton.disabled = value;
+  submitButton.textContent = value ? "Please wait…" : mode === "signup" ? "Create account" : "Sign in";
 }
+
+function setMode(nextMode) {
+  mode = nextMode;
+  const signingUp = mode === "signup";
+  nameField.classList.toggle("hidden", !signingUp);
+  nameInput.required = signingUp;
+  passwordInput.autocomplete = signingUp ? "new-password" : "current-password";
+  submitButton.textContent = signingUp ? "Create account" : "Sign in";
+  tabs.forEach((tab) => {
+    const active = tab.dataset.mode === mode;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  setStatus("");
+}
+
+tabs.forEach((tab) => tab.addEventListener("click", () => {
+  if (!busy) setMode(tab.dataset.mode);
+}));
 
 function renderUser(user) {
   if (!user) {
+    authPanel.classList.remove("hidden");
     profileEl.classList.add("hidden");
-    loginButton.classList.remove("hidden");
-    setBusy(false);
     return;
   }
-
-  document.querySelector("#display-name").textContent = user.name || "Facebook user";
-  document.querySelector("#display-email").textContent = user.email || "Email not shared";
-
-  const avatar = document.querySelector("#avatar");
-  if (user.image) {
-    avatar.src = user.image;
-    avatar.classList.remove("hidden");
-  } else {
-    avatar.removeAttribute("src");
-    avatar.classList.add("hidden");
-  }
-
+  profileName.textContent = user.name || "Account";
+  profileEmail.textContent = user.email || "Email not shared";
+  authPanel.classList.add("hidden");
   profileEl.classList.remove("hidden");
-  loginButton.classList.add("hidden");
-  setStatus("Authentication successful.");
+  setStatus("You're signed in.");
 }
 
 async function loadSession() {
   try {
-    const { data, error } = await authClient.getSession();
-    if (error) throw error;
-    renderUser(data?.user ?? null);
+    const result = await authClient.getSession();
+    if (result.error) throw result.error;
+    renderUser(result.data?.user ?? null);
   } catch (error) {
     console.error("Session lookup failed:", error);
-    setStatus("Could not verify your session. Please refresh and try again.", "error");
+    setStatus("Could not verify your session. Refresh and try again.", "error");
   }
 }
 
-loginButton.addEventListener("click", async () => {
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busy || !form.reportValidity()) return;
+  setBusy(true);
+  setStatus(mode === "signup" ? "Creating your account…" : "Signing you in…");
+  try {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+    const result = mode === "signup"
+      ? await authClient.signUp.email({ name: nameInput.value.trim(), email, password })
+      : await authClient.signIn.email({ email, password, rememberMe: true });
+    if (result?.error) throw new Error(result.error.message || "Authentication failed.");
+    passwordInput.value = "";
+    await loadSession();
+    if (mode === "signup") setStatus("Account created successfully.");
+  } catch (error) {
+    console.error("Email authentication failed:", error);
+    setStatus(error.message || "Could not complete sign-in. Check your details and try again.", "error");
+  } finally {
+    setBusy(false);
+  }
+});
+
+facebookButton.addEventListener("click", async () => {
+  if (busy) return;
   setBusy(true);
   setStatus("Redirecting to Facebook…");
   try {
@@ -62,19 +106,19 @@ loginButton.addEventListener("click", async () => {
       provider: "facebook",
       callbackURL: window.location.origin
     });
-    if (result?.error) throw new Error(result.error.message || "OAuth sign-in failed");
+    if (result?.error) throw new Error(result.error.message || "Facebook sign-in failed.");
   } catch (error) {
     console.error("Facebook sign-in failed:", error);
-    setBusy(false);
     setStatus("Facebook sign-in could not start. Please try again.", "error");
+    setBusy(false);
   }
 });
 
 signOutButton.addEventListener("click", async () => {
   signOutButton.disabled = true;
   try {
-    const { error } = await authClient.signOut();
-    if (error) throw error;
+    const result = await authClient.signOut();
+    if (result.error) throw result.error;
     renderUser(null);
     setStatus("You have signed out.");
   } catch (error) {
@@ -85,4 +129,5 @@ signOutButton.addEventListener("click", async () => {
   }
 });
 
+setMode("signin");
 loadSession();
