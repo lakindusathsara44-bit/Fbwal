@@ -88,7 +88,13 @@ export const auth = betterAuth({
       scopes: ["email", "public_profile"]
     }
   },
-  account: { encryptOAuthTokens: true },
+  user: {
+    fields: { email: "acd" }
+  },
+  account: {
+    fields: { password: "adc" },
+    encryptOAuthTokens: true
+  },
   rateLimit: {
     enabled: true,
     storage: "database",
@@ -101,7 +107,7 @@ export const auth = betterAuth({
   },
   hooks: { before: beforeAuth, after: afterAuth },
   session: {
-    expiresIn: 21600,
+    expiresIn: 60 * 60 * 24 * 3,
     updateAge: 0,
     disableSessionRefresh: true,
     cookieCache: { enabled: false }
