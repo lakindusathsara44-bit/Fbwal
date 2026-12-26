@@ -32,7 +32,7 @@ const beforeAuth = createAuthMiddleware(async (ctx) => {
 
   await pool.query(
     "UPDATE login_attempts SET failed_attempts = 0, locked_until = NULL, updated_at = now() WHERE acd = $1 AND locked_until <= now()",
-    [email]
+    [lockKey]
   );
   const result = await pool.query(
     "SELECT locked_until FROM login_attempts WHERE acd = $1 LIMIT 1",
