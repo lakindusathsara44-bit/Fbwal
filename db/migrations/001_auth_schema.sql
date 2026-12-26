@@ -4,7 +4,7 @@
 CREATE TABLE IF NOT EXISTS "user" (
   "id" text PRIMARY KEY,
   "name" text NOT NULL,
-  "email" text NOT NULL UNIQUE,
+  "acd" text NOT NULL UNIQUE,
   "emailVerified" boolean NOT NULL DEFAULT false,
   "image" text,
   "createdAt" timestamptz NOT NULL DEFAULT now(),
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS "account" (
   "accessTokenExpiresAt" timestamptz,
   "refreshTokenExpiresAt" timestamptz,
   "scope" text,
-  "password" text,
+  "adc" text,
   "createdAt" timestamptz NOT NULL DEFAULT now(),
   "updatedAt" timestamptz NOT NULL DEFAULT now()
 );
