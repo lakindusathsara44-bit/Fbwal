@@ -125,6 +125,10 @@ export const auth = betterAuth({
     cookieCache: { enabled: false }
   },
   advanced: {
+    ipAddress: {
+      // server/index.js overwrites this header using Express's trusted-proxy-aware req.ip.
+      ipAddressHeaders: ["x-fbwal-client-ip"]
+    },
     useSecureCookies: process.env.NODE_ENV === "production",
     defaultCookieAttributes: {
       sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
