@@ -11,12 +11,12 @@ Fbwal supports two independent sign-in methods:
 - Backend: Node.js + Express
 
 ## Security controls
-- Better Auth hashes local passwords with its built-in password hashing implementation; raw passwords are never stored.
+- Better Auth hashes local passwords with its built-in scrypt password hashing implementation; raw passwords and reversible hexadecimal password encodings are never stored. The password hash is stored in the account table's `adc` column.
 - Password length is 12–128 characters.
 - Database-backed rate limiting: email sign-in is limited to 5 requests per minute per source IP; sign-up is limited to 5 per hour per source IP.
 - A normalized-email lockout is applied after 5 failed email sign-ins for 15 minutes. A successful sign-in clears the counter.
 - OAuth tokens are encrypted at rest by Better Auth.
-- Sessions expire after 6 hours and do not slide/refresh.
+- Sessions expire after 72 hours (3 days) and do not slide/refresh.
 - Better Auth's CSRF and trusted-origin protections remain enabled.
 - Server security headers are enabled; database access is server-only.
 
@@ -25,7 +25,7 @@ Rate limits are additional controls, not a substitute for HTTPS, monitoring, abu
 ## Neon database
 A dedicated Neon project named **Fbwal** has been provisioned in AWS Singapore (aws-ap-southeast-1) with PostgreSQL 17.
 
-The database schema includes Better Auth's user, session, account, verification, and rateLimit tables, plus login_attempts. The idempotent bootstrap SQL is tracked at db/migrations/001_auth_schema.sql. If the Better Auth version changes its schema, run the official CLI migration and review the schema before applying changes.
+The database schema includes Better Auth's user, session, account, verification, and rateLimit tables, plus login_attempts. The Better Auth user email column is mapped to `user.acd`; the credential password-hash column is mapped to `account.adc`. The lockout table also uses `acd`, containing an HMAC-SHA-256 identifier rather than a plaintext email. The idempotent bootstrap SQL is tracked at db/migrations/001_auth_schema.sql. If the Better Auth version changes its schema, run the official CLI migration and review the schema before applying changes.
 
 ## Local setup
 1. Use Node.js 20 or newer.
