@@ -1,7 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import { toNodeHandler } from "better-auth/node";
-import { auth } from "./auth.js";
+import { auth, pool } from "./auth.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,22 +13,47 @@ const distPath = path.resolve(currentDir, "../dist");
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
-// Better Auth handles parsing and validation for its own endpoints.
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  if (process.env.NODE_ENV === "production") {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  next();
+});
+
 app.all(/^\/api\/auth(?:\/.*)?$/, toNodeHandler(auth));
+
+app.get("/healthz", async (_req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.status(200).json({ status: "ok", database: "connected" });
+  } catch {
+    res.status(503).json({ status: "unavailable", database: "disconnected" });
+  }
+});
 
 app.use(express.static(distPath, {
   index: "index.html",
-  maxAge: process.env.NODE_ENV === "production" ? "1h" : 0
+  maxAge: process.env.NODE_ENV === "production" ? "1h" : 0,
+  etag: true
 }));
-
-app.get("/healthz", (_req, res) => {
-  res.status(200).json({ status: "ok" });
-});
 
 app.use((_req, res) => {
   res.sendFile(path.join(distPath, "index.html"));
 });
 
-app.listen(port, () => {
-  console.log(`Fbwal listening on port ${port}`);
+const server = app.listen(port, () => {
+  console.log("Fbwal listening on port " + port);
 });
+
+async function shutdown() {
+  server.close(async () => {
+    await pool.end();
+    process.exit(0);
+  });
+}
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
