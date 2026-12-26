@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f0f2f5" />
+  <meta name="description" content="Secure sign-in using Facebook." />
+  <title>Continue with Facebook</title>
+</head>
+<body>
+  <main class="page">
+    <section class="brand">
+      <div class="brand-mark" aria-hidden="true">F</div>
+      <h1>Welcome</h1>
+      <p>Sign in securely to continue to this application.</p>
+    </section>
+
+    <section class="auth-card" aria-labelledby="auth-title">
+      <h2 id="auth-title">Continue with Facebook</h2>
+      <p class="subheading">You'll sign in on Facebook. This app never asks for or stores your Facebook password.</p>
+
+      <button id="facebook-login" class="facebook-button" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M13.5 21v-8.2h2.8l.4-3.2h-3.2V7.5c0-.9.3-1.6 1.6-1.6h1.7V3.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H7.3v3.2h2.8V21h3.4Z"/>
+        </svg>
+        <span>Continue with Facebook</span>
+      </button>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+
+      <section id="profile" class="profile hidden" aria-live="polite">
+        <div class="profile-heading">
+          <img id="avatar" alt="" />
+          <div>
+            <strong id="display-name">Signed in</strong>
+            <span id="display-email"></span>
+          </div>
+        </div>
+        <p class="signed-in-note">You're signed in securely.</p>
+        <button id="sign-out" class="secondary-button" type="button">Sign out</button>
+      </section>
+
+      <p class="privacy-note">
+        By continuing, you authorize this app to receive the basic profile information you approve through Facebook.
+        Your Facebook password is entered only on Facebook.
+      </p>
+    </section>
+    <footer>Secure authentication · Your account credentials stay with Facebook</footer>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
