@@ -7,10 +7,9 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "start": "node server/index.js",
-    "db:generate": "npx @better-auth/cli generate"
+    "db:migrate": "npx auth@latest migrate"
   },
   "dependencies": {
-    "@better-auth/cli": "^1.4.0",
     "better-auth": "^1.4.0",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
