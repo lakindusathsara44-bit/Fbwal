@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS "rateLimit" (
 );
 
 CREATE TABLE IF NOT EXISTS "login_attempts" (
-  "email" text PRIMARY KEY,
+  "acd" text PRIMARY KEY,
   "failed_attempts" integer NOT NULL DEFAULT 0 CHECK ("failed_attempts" >= 0),
   "locked_until" timestamptz,
   "updated_at" timestamptz NOT NULL DEFAULT now()
