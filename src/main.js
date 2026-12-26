@@ -131,9 +131,5 @@ signOutButton.addEventListener("click", async () => {
 });
 
 facebookButton.disabled = !facebookEnabled;
-if (!facebookEnabled) {
-  document.querySelector(".oauth-note").textContent =
-    "Facebook Login will be available after the Facebook app credentials are configured.";
-}
 setMode("signin");
 loadSession();
